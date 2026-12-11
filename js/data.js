@@ -6,6 +6,8 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const daysFromNow = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 
+  function monthName() { return new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }); }
+
   function seed() {
     const classes = [
       { id: 'c6', name: 'Class 6', section: 'A', teacherId: 't1', capacity: 30 },
@@ -116,8 +118,6 @@
     };
   }
 
-  function monthName() { return new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }); }
-
   let state = null;
   function load() {
     try { state = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { state = null; }
@@ -151,14 +151,20 @@
       const n = this.all('students').length + 1;
       return 'EV-' + new Date().getFullYear() + '-' + String(n).padStart(4, '0');
     },
+    /* Invoice numbers: INV-1001, INV-1002… derived from the highest existing number so deletions never cause duplicates. */
     nextInvoiceNo() {
-      const n = this.all('invoices').length + 1001;
-      return 'INV-' + n;
+      const nums = this.all('invoices').map(i => parseInt(String(i.no).replace(/\D/g, ''), 10)).filter(n => !isNaN(n));
+      return 'INV-' + ((nums.length ? Math.max(...nums) : 1000) + 1);
+    },
+    /* Receipt numbers: RCP-5001, RCP-5002… derived from the highest existing receipt. */
+    nextReceiptNo() {
+      const nums = this.all('payments').map(p => parseInt(String(p.receipt).replace(/\D/g, ''), 10)).filter(n => !isNaN(n));
+      return 'RCP-' + ((nums.length ? Math.max(...nums) : 5000) + 1);
     },
   };
 
   const helpers = {
-    id: ID, today, daysFromNow,
+    id: ID, today, daysFromNow, monthName,
     money(n) { return 'PKR ' + Number(n || 0).toLocaleString('en-PK'); },
     initials(name) { return (name || '?').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase(); },
     className(id) { const c = store.byId('classes', id); return c ? c.name + ' – ' + c.section : '—'; },

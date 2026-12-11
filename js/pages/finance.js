@@ -1,4 +1,11 @@
-/* Finance: fee structures, invoices, payments, expenses, staff & payroll. Exposes window.EV.pages.finance. */
+/* Finance: fee structures, invoices, payments, expenses, staff & payroll. Exposes window.EV.pages.finance.
+
+   Invoice status rules (used everywhere in this file):
+   - Paid     : balance is zero (fully settled)
+   - Partial  : some money received, balance still due and due date not passed
+   - Unpaid   : nothing received yet and due date not passed
+   - Overdue  : balance still due and the due date has passed (any paid amount)
+   The status is recalculated whenever an invoice is created, paid or discounted. */
 (function () {
   const { store, h, ui } = window.EV;
   const { esc, pageHead, statusPill, emptyState, formHTML, readForm, openModal, closeModal, confirmDialog, downloadCSV, toast } = ui;
@@ -13,6 +20,15 @@
       ${next ? `<button class="btn btn-primary" data-nav="${next}">Next →</button>` : ''}</div></div>`;
   }
   function studentOptions() { return store.all('students').map(s => ({ value: s.id, label: s.name + ' (' + s.studentId + ')' })); }
+
+  /* Calculates the status of an invoice from its amounts and due date (see rules above). */
+  function computeStatus(inv) {
+    const balance = h.invoiceBalance(inv);
+    if (balance <= 0) return 'Paid';
+    const overdue = inv.dueDate < h.today();
+    if (overdue) return 'Overdue';
+    return inv.paid > 0 ? 'Partial' : 'Unpaid';
+  }
 
   /* ---------- Fee management ---------- */
   function feesPage(root) {
@@ -60,20 +76,23 @@
   function invoicesPage(root, params) {
     const filter = params.get('status') || '';
     const all = store.all('invoices');
-    const list = all.filter(i => !filter || i.status === filter);
+    const list = all.filter(i => !filter || computeStatus(i) === filter);
     root.innerHTML = `
       ${crumbs('Invoices')}
       ${pageHead('Invoices', all.length + ' invoices issued', `<button class="btn btn-outline" id="inv-export">Export CSV</button><button class="btn btn-primary" id="inv-add">+ Generate invoice</button>`)}
       <div class="card">
         <div class="tabs">
-          ${['', 'Paid', 'Partial', 'Overdue'].map(s => `<button class="tab ${s === filter ? 'active' : ''}" data-status="${s}">${s || 'All'}</button>`).join('')}
+          ${['', 'Unpaid', 'Partial', 'Paid', 'Overdue'].map(s => `<button class="tab ${s === filter ? 'active' : ''}" data-status="${s}">${s || 'All'}</button>`).join('')}
         </div>
         <div class="table-wrap"><table><thead><tr><th>No.</th><th>Student</th><th>Title</th><th>Amount</th><th>Discount</th><th>Paid</th><th>Balance</th><th>Due</th><th>Status</th><th></th></tr></thead>
-          <tbody>${list.map(i => `<tr><td>${esc(i.no)}</td><td>${esc(h.studentName(i.studentId))}</td><td>${esc(i.title)}</td>
+          <tbody>${list.map(i => {
+            const status = computeStatus(i);
+            return `<tr><td>${esc(i.no)}</td><td>${esc(h.studentName(i.studentId))}</td><td>${esc(i.title)}</td>
             <td>${h.money(i.amount)}</td><td>${h.money(i.discount || 0)}</td><td>${h.money(i.paid)}</td>
-            <td><strong>${h.money(h.invoiceBalance(i))}</strong></td><td>${esc(i.dueDate)}</td><td>${statusPill(i.status)}</td>
+            <td><strong>${h.money(h.invoiceBalance(i))}</strong></td><td>${esc(i.dueDate)}</td><td>${statusPill(status)}</td>
             <td class="gap-row">${h.invoiceBalance(i) > 0 ? `<button class="btn btn-sm btn-success" data-pay="${i.id}">Pay</button>` : ''}
-            <button class="btn btn-sm btn-outline" data-discount="${i.id}">Discount</button></td></tr>`).join('') ||
+            <button class="btn btn-sm btn-outline" data-discount="${i.id}">Discount</button></td></tr>`;
+          }).join('') ||
             `<tr><td colspan="10">${emptyState('No invoices here', 'Change the filter or generate a new invoice.', '🧾')}</td></tr>`}</tbody></table></div>
       </div>
       ${navRow('#/fees', '#/payments')}`;
@@ -82,16 +101,17 @@
     root.querySelector('#inv-add').addEventListener('click', () => invoiceForm(() => invoicesPage(root, params)));
     root.querySelector('#inv-export').addEventListener('click', () => downloadCSV('invoices.csv', [
       ['No', 'Student', 'Title', 'Amount', 'Discount', 'Paid', 'Balance', 'Due', 'Status'],
-      ...list.map(i => [i.no, h.studentName(i.studentId), i.title, i.amount, i.discount || 0, i.paid, h.invoiceBalance(i), i.dueDate, i.status]),
+      ...list.map(i => [i.no, h.studentName(i.studentId), i.title, i.amount, i.discount || 0, i.paid, h.invoiceBalance(i), i.dueDate, computeStatus(i)]),
     ]));
     root.querySelectorAll('[data-pay]').forEach(b => b.addEventListener('click', () => paymentForm(b.dataset.pay, () => invoicesPage(root, params))));
     root.querySelectorAll('[data-discount]').forEach(b => b.addEventListener('click', () => discountForm(b.dataset.discount, () => invoicesPage(root, params))));
   }
 
+  /* Invoice form: fee options use the fee id as value; the fee is looked up with store.byId. */
   function invoiceForm(done) {
     const fields = [
       { name: 'studentId', label: 'Student', type: 'select', options: studentOptions(), required: true },
-      { name: 'title', label: 'Fee title', type: 'select', options: store.all('fees').map(f => ({ value: f.title + ' – ' + f.amount, label: f.title + ' (' + h.money(f.amount) + ')' })), required: true },
+      { name: 'feeId', label: 'Fee', type: 'select', options: store.all('fees').map(f => ({ value: f.id, label: f.title + ' (' + h.money(f.amount) + ')' })), required: true },
       { name: 'dueDate', label: 'Due date', type: 'date', required: true },
     ];
     openModal(`
@@ -102,13 +122,15 @@
         e.preventDefault();
         const r = readForm(e.target, fields);
         if (!r.ok) return;
-        const [title, amount] = [r.data.title.split(' – ')[0], Number(r.data.title.split(' – ')[1])];
-        const dueOverdue = r.data.dueDate < h.today();
-        store.add('invoices', {
-          no: store.nextInvoiceNo(), studentId: r.data.studentId, title, amount, discount: 0, paid: 0,
-          dueDate: r.data.dueDate, status: dueOverdue ? 'Overdue' : 'Partial',
-        });
-        closeModal(); toast('Invoice generated', 'success'); done();
+        const fee = store.byId('fees', r.data.feeId);
+        if (!fee) { toast('Please choose a valid fee', 'danger'); return; }
+        const draft = {
+          no: store.nextInvoiceNo(), studentId: r.data.studentId, title: fee.title, amount: fee.amount,
+          discount: 0, paid: 0, dueDate: r.data.dueDate,
+        };
+        draft.status = computeStatus(draft); // Unpaid or Overdue, depending on the due date
+        store.add('invoices', draft);
+        closeModal(); toast('Invoice ' + draft.no + ' generated', 'success'); done();
       }));
   }
 
@@ -124,17 +146,18 @@
         const r = readForm(e.target, fields);
         if (!r.ok) return;
         if (r.data.discount > inv.amount) { toast('Discount cannot exceed the invoice amount', 'danger'); return; }
-        store.update('invoices', inv.id, { discount: r.data.discount });
+        const updated = store.update('invoices', inv.id, { discount: r.data.discount });
+        store.update('invoices', inv.id, { status: computeStatus(updated) });
         closeModal(); toast('Discount applied', 'success'); done();
       }));
   }
 
-  /* ---------- Payments (record receipt) ---------- */
+  /* ---------- Payments: record a receipt against an invoice ---------- */
   function paymentForm(invoiceId, done) {
     const inv = store.byId('invoices', invoiceId);
     const balance = h.invoiceBalance(inv);
     const fields = [
-      { name: 'amount', label: 'Amount (PKR)', type: 'number', min: 1, required: true, value: balance },
+      { name: 'amount', label: 'Amount (PKR)', type: 'number', min: 1, required: true },
       { name: 'method', label: 'Method', type: 'select', required: true, options: ['Cash', 'Bank Transfer', 'Online'].map(v => ({ value: v, label: v })) },
     ];
     openModal(`
@@ -147,14 +170,14 @@
         const r = readForm(e.target, fields);
         if (!r.ok) return;
         if (r.data.amount > balance) { toast('Amount is more than the balance', 'danger'); return; }
-        const paidNow = inv.paid + r.data.amount;
-        const newBalance = inv.amount - (inv.discount || 0) - paidNow;
-        store.update('invoices', inv.id, { paid: paidNow, status: newBalance <= 0 ? 'Paid' : (inv.status === 'Overdue' ? 'Overdue' : 'Partial') });
+        const updated = store.update('invoices', inv.id, { paid: inv.paid + r.data.amount });
+        store.update('invoices', inv.id, { status: computeStatus(updated) });
+        const receipt = store.nextReceiptNo();
         store.add('payments', {
           invoiceId: inv.id, studentId: inv.studentId, amount: r.data.amount, method: r.data.method,
-          date: h.today(), receipt: 'RCP-' + (5001 + store.all('payments').length),
+          date: h.today(), receipt,
         });
-        closeModal(); toast('Payment recorded · receipt generated', 'success'); done();
+        closeModal(); toast('Payment recorded · ' + receipt, 'success'); done();
       }));
   }
 
@@ -166,10 +189,10 @@
       ${crumbs('Payments & receipts')}
       ${pageHead('Payments & receipts', h.money(total) + ' collected in total', `<button class="btn btn-outline" id="pay-export">Export CSV</button>`)}
       <div class="card">
-        <div class="gap-row mb">${`<input id="pay-search" type="search" placeholder="Search receipt or student…" style="max-width:300px" aria-label="Search payments" />`}</div>
+        <div class="gap-row mb"><input id="pay-search" type="search" placeholder="Search receipt or student…" style="max-width:300px" aria-label="Search payments" /></div>
         <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Method</th><th>Amount</th><th></th></tr></thead>
           <tbody id="pay-body">${list.map(p => `<tr class="pay-row"><td>${esc(p.receipt)}</td><td>${esc(p.date)}</td><td>${esc(h.studentName(p.studentId))}</td>
-            <td>${esc(p.method)}</td><td>${h.money(p.amount)}</td><td><button class="btn btn-sm btn-outline" data-receipt="${p.id}">Print</button></td></tr>`).join('') ||
+            <td>${esc(p.method)}</td><td>${h.money(p.amount)}</td><td><button class="btn btn-sm btn-outline" data-receipt="${p.id}">View</button></td></tr>`).join('') ||
             `<tr><td colspan="6">${emptyState('No payments yet', '', '💰')}</td></tr>`}</tbody></table></div>
       </div>
       ${navRow('#/invoices', '#/expenses')}`;
@@ -213,7 +236,7 @@
         { name: 'title', label: 'Title', required: true },
         { name: 'category', label: 'Category', type: 'select', required: true, options: ['Utilities', 'Laboratory', 'Office', 'Maintenance', 'Events', 'Other'].map(v => ({ value: v, label: v })) },
         { name: 'amount', label: 'Amount (PKR)', type: 'number', min: 1, required: true },
-        { name: 'date', label: 'Date', type: 'date', required: true, value: h.today() },
+        { name: 'date', label: 'Date', type: 'date', required: true },
       ];
       openModal(`
         <div class="modal-head"><h3>Add expense</h3><button class="icon-btn" data-close>✕</button></div>
@@ -235,9 +258,11 @@
   function payrollPage(root) {
     const staff = store.all('teachers');
     const monthly = staff.reduce((s, t) => s + (t.salary || 0), 0);
+    const monthTitle = 'Payroll – ' + h.monthName();
+    const alreadyRun = store.all('expenses').some(e => e.title === monthTitle);
     root.innerHTML = `
       ${crumbs('Staff & payroll')}
-      ${pageHead('Staff & payroll', h.money(monthly) + ' monthly payroll', `<button class="btn btn-outline" id="pr-export">Export CSV</button><button class="btn btn-success" id="pr-run">Run payroll</button>`)}
+      ${pageHead('Staff & payroll', h.money(monthly) + ' monthly payroll', `<button class="btn btn-outline" id="pr-export">Export CSV</button><button class="btn btn-success" id="pr-run">${alreadyRun ? 'Payroll already run' : 'Run payroll'}</button>`)}
       <div class="card"><div class="table-wrap"><table><thead><tr><th>Employee</th><th>Emp. ID</th><th>Role</th><th>Base salary</th><th>Status</th></tr></thead>
         <tbody>${staff.map(t => `<tr><td><div class="cell-user"><span class="avatar">${h.initials(t.name)}</span>${esc(t.name)}</div></td>
           <td>${esc(t.empId)}</td><td>Teacher · ${esc(t.qualification)}</td><td>${h.money(t.salary)}</td><td>${statusPill(t.status)}</td></tr>`).join('') ||
@@ -247,11 +272,17 @@
     root.querySelector('#pr-export').addEventListener('click', () => downloadCSV('payroll.csv', [
       ['Employee', 'Emp ID', 'Base salary'], ...staff.map(t => [t.name, t.empId, t.salary]),
     ]));
-    root.querySelector('#pr-run').addEventListener('click', () => confirmDialog('Run payroll for ' + new Date().toLocaleString('en-US', { month: 'long' }) + '? This records salary expenses.', () => {
-      store.add('expenses', { title: 'Payroll – ' + new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }), category: 'Payroll', amount: monthly, date: h.today() });
-      toast('Payroll processed for ' + staff.length + ' staff', 'success');
-      payrollPage(root);
-    }));
+    root.querySelector('#pr-run').addEventListener('click', () => {
+      if (store.all('expenses').some(e => e.title === monthTitle)) {
+        toast('Payroll for this month has already been run', 'warning');
+        return;
+      }
+      confirmDialog('Run payroll for ' + h.monthName() + '? This records salary expenses.', () => {
+        store.add('expenses', { title: monthTitle, category: 'Payroll', amount: monthly, date: h.today() });
+        toast('Payroll processed for ' + staff.length + ' staff', 'success');
+        payrollPage(root);
+      });
+    });
   }
 
   window.EV = Object.assign(window.EV, {
