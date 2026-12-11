@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EDUVERSE – School Management System</title>
+  <meta name="description" content="EDUVERSE: an intelligent education ERP for schools, teachers, students, parents and accountants." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ========== PUBLIC LANDING ========== -->
+  <div id="public-view" class="public-view">
+    <header class="public-nav">
+      <a href="#/" class="brand">
+        <span class="brand-mark">E</span>
+        <span class="brand-name">EDUVERSE</span>
+      </a>
+      <nav class="public-links">
+        <a href="#/">Home</a>
+        <a href="#/features">Features</a>
+        <a href="#/about">About</a>
+        <a href="#/contact">Contact</a>
+      </nav>
+      <div class="public-actions">
+        <button class="btn btn-ghost" data-theme-toggle aria-label="Toggle theme">◐</button>
+        <a href="#/login" class="btn btn-outline">Log in</a>
+        <a href="#/register" class="btn btn-primary">Get started</a>
+      </div>
+    </header>
+    <main id="public-main"></main>
+    <footer class="public-footer">
+      <p>© <span id="year"></span> EDUVERSE · Educating the future · Prices in PKR · Urdu & English</p>
+    </footer>
+  </div>
+
+  <!-- ========== AUTH VIEW ========== -->
+  <div id="auth-view" class="auth-view hidden">
+    <div class="auth-card" id="auth-card"></div>
+  </div>
+
+  <!-- ========== APP SHELL ========== -->
+  <div id="app-view" class="app-view hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <a href="#/dashboard" class="brand">
+          <span class="brand-mark">E</span>
+          <span class="brand-name">EDUVERSE</span>
+        </a>
+        <button class="icon-btn sidebar-toggle" id="sidebar-toggle" aria-label="Collapse sidebar">⇤</button>
+      </div>
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Main navigation"></nav>
+      <div class="sidebar-foot">
+        <button class="btn btn-ghost btn-block" id="logout-btn">Log out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <button class="icon-btn mobile-menu" id="mobile-menu" aria-label="Open menu">☰</button>
+        <div class="global-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="global-search" type="search" placeholder="Search students, teachers, invoices…" aria-label="Global search" />
+          <div class="search-results hidden" id="search-results"></div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" data-theme-toggle aria-label="Toggle theme">◐</button>
+          <div class="notif-wrap">
+            <button class="icon-btn" id="notif-btn" aria-label="Notifications">🔔<span class="badge-dot" id="notif-dot"></span></button>
+            <div class="dropdown hidden" id="notif-panel">
+              <div class="dropdown-head"><strong>Notifications</strong><button class="link-btn" id="mark-read">Mark all read</button></div>
+              <div id="notif-list"></div>
+            </div>
+          </div>
+          <div class="profile-wrap">
+            <button class="avatar-btn" id="profile-btn" aria-label="Profile menu"><span id="profile-initials">U</span></button>
+            <div class="dropdown hidden" id="profile-panel">
+              <div class="dropdown-head">
+                <div><strong id="profile-name"></strong><div class="muted small" id="profile-role"></div></div>
+              </div>
+              <button class="dropdown-item" data-nav="#/profile">My profile</button>
+              <button class="dropdown-item" data-nav="#/settings">Settings</button>
+              <button class="dropdown-item danger" id="logout-btn-2">Log out</button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <main id="app-main" class="content" tabindex="-1"></main>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" id="modal"></div>
+  </div>
+  <div class="toast-stack" id="toasts" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pages/public.js"></script>
+  <script src="js/pages/auth.js"></script>
+  <script src="js/pages/dashboards.js"></script>
+  <script src="js/pages/students.js"></script>
+  <script src="js/pages/academics.js"></script>
+  <script src="js/pages/finance.js"></script>
+  <script src="js/pages/misc.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

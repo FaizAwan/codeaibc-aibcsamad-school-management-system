@@ -1,2 +1,5 @@
-# codeaibc-aibcsamad-school-management-system
-school management system by Aibc Samad
+# school management system
+
+Built by **Aibc Samad** with CodeAIBC Studio.
+
+Live website: https://codeaibc.commandercity.org/aibcsamad/school-management-system/
