@@ -36,6 +36,7 @@
     { path: '#/attendance', label: 'Attendance', icon: '🗓️', roles: ['admin', 'teacher'], render: (p) => pages.attendance.list(appMain, p) },
     { path: '#/timetable', label: 'Timetable', icon: '⏰', roles: ['admin', 'teacher', 'student'], render: (p) => pages.timetable.list(appMain, p) },
     { path: '#/assignments', label: 'Assignments', icon: '📚', roles: ['admin', 'teacher', 'student'], render: () => pages.assignments.list(appMain) },
+    { path: '#/questions', label: 'Question bank', icon: '❓', roles: ['admin', 'teacher'], render: () => pages.questions.list(appMain) },
     { path: '#/exams', label: 'Exams', icon: '📋', roles: ['admin', 'teacher', 'student', 'parent'], render: () => pages.exams.list(appMain) },
     { path: '#/results', label: 'Results', icon: '📈', roles: ['admin', 'teacher', 'student', 'parent'], render: (p) => pages.results.list(appMain, p) },
 

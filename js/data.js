@@ -1,7 +1,7 @@
 /* EDUVERSE data layer: seeded demo school stored in localStorage.
    All modules read/write through window.EV.store so every screen stays consistent.
-   Includes routes (transport) and issues (library loans) plus a migration that fills
-   collections added after an older version was saved in this browser. */
+   Includes routes (transport), issues (library loans), questions (question bank)
+   plus a migration that fills collections added after an older version was saved in this browser. */
 (function () {
   const KEY = 'eduverse.v1';
   const ID = () => Math.random().toString(36).slice(2, 10);
@@ -118,6 +118,15 @@
       { id: 'r1', name: 'Route A – Model Town', vehicle: 'LEA-4521', driver: 'Rashid Mehmood', phone: '0300-5550001', stops: 'Model Town, Kalma Chowk, Main Boulevard', capacity: 30, fee: 2500 },
       { id: 'r2', name: 'Route B – Gulberg', vehicle: 'LEA-7834', driver: 'Kamran Aslam', phone: '0300-5550002', stops: 'Gulberg III, Liberty, Main Market', capacity: 25, fee: 2800 },
     ];
+    /* Question bank: used by the Questions page (teachers and admins). */
+    const questions = [
+      { id: 'q1', text: 'What is the value of 7 × 8?', type: 'Multiple choice', options: ['54', '56', '58', '64'], correct: '56', marks: 2, subjectId: 's1', classId: 'c6', topic: 'Multiplication', difficulty: 'Easy', createdAt: daysFromNow(-3) },
+      { id: 'q2', text: 'The plural of "child" is ___.', type: 'Short answer', options: [], correct: 'children', marks: 1, subjectId: 's2', classId: 'c6', topic: 'Grammar', difficulty: 'Easy', createdAt: daysFromNow(-2) },
+      { id: 'q3', text: 'Water boils at 100 degrees Celsius at sea level.', type: 'True / False', options: ['True', 'False'], correct: 'True', marks: 1, subjectId: 's3', classId: 'c7', topic: 'States of matter', difficulty: 'Easy', createdAt: daysFromNow(-2) },
+      { id: 'q4', text: 'Solve for x: 3x + 6 = 21.', type: 'Short answer', options: [], correct: 'x = 5', marks: 3, subjectId: 's1', classId: 'c7', topic: 'Algebra', difficulty: 'Medium', createdAt: daysFromNow(-1) },
+      { id: 'q5', text: 'Which data structure works on First In, First Out (FIFO)?', type: 'Multiple choice', options: ['Stack', 'Queue', 'Tree', 'Graph'], correct: 'Queue', marks: 2, subjectId: 's5', classId: 'c9', topic: 'Data structures', difficulty: 'Medium', createdAt: daysFromNow(-1) },
+      { id: 'q6', text: 'Write the Urdu meaning of the word "knowledge".', type: 'Short answer', options: [], correct: 'علم', marks: 2, subjectId: 's4', classId: 'c7', topic: 'Vocabulary', difficulty: 'Medium', createdAt: today() },
+    ];
     const notifications = [
       { id: 'n1', text: 'Mid-Term exam schedule published', read: false, date: today() },
       { id: 'n2', text: 'Fee reminder: 1 invoice overdue', read: false, date: today() },
@@ -125,7 +134,7 @@
     ];
     return {
       classes, subjects, teachers, students, parents, users, attendance, fees, invoices, payments,
-      expenses, exams, results, timetable, announcements, admissions, books, issues, routes, notifications,
+      expenses, exams, results, timetable, announcements, admissions, books, issues, routes, questions, notifications,
       school: { name: 'EDUVERSE Model School', currency: 'PKR', year: '2025–2026', theme: 'light' },
       session: null, version: 1,
     };
@@ -137,7 +146,7 @@
     if (!state) { state = seed(); save(); return state; }
     /* Migration: fill collections added after an older save (keeps existing user data intact). */
     const fresh = seed();
-    ['issues', 'routes'].forEach(c => {
+    ['issues', 'routes', 'questions'].forEach(c => {
       if (!Array.isArray(state[c])) { state[c] = fresh[c]; }
     });
     save();
