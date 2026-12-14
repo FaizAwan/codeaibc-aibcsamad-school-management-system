@@ -1,5 +1,6 @@
 /* Role dashboards: admin, teacher, student, parent, accountant.
-   Every number is computed from the store so the screens stay consistent with the modules. */
+   Every number is computed from the store so the screens stay consistent with the modules.
+   All quick-action buttons point to real routes (#/invoices, #/payments, #/expenses, etc.). */
 (function () {
   const { store, h } = window.EV;
   const { ui } = window.EV;
@@ -81,7 +82,7 @@
     return `
       ${pageHead('Administration dashboard', 'Live overview of students, attendance, finance and academics.',
         `<button class="btn btn-outline" data-nav="#/students">+ Add student</button>
-         <button class="btn btn-primary" data-nav="#/finance">Collect fees</button>`)}
+         <button class="btn btn-primary" data-nav="#/invoices">Collect fees</button>`)}
       <div class="grid grid-4">
         ${statCard('Total students', students.length, '🎓', 'var(--blue)', active.length + ' active')}
         ${statCard('Teachers', store.all('teachers').length, '👩‍🏫', 'var(--purple)', 'All active')}
@@ -257,7 +258,7 @@
 
     return `
       ${pageHead('Accounts dashboard', 'Fees, receipts, expenses and defaulters at a glance.',
-        `<button class="btn btn-primary" data-nav="#/finance">Record payment</button>`)}
+        `<button class="btn btn-primary" data-nav="#/invoices">Record payment</button>`)}
       ${welcomeCard(user, 'Collection rate is ' + fees.rate + '% this term.')}
       <div class="grid grid-4 mt">
         ${statCard('Billed', h.money(fees.billed), '🧾', 'var(--blue)', fees.invoices.length + ' invoices')}
@@ -267,13 +268,13 @@
       </div>
       <div class="grid grid-2 mt">
         <div class="card"><div class="card-head"><h3>Collections by method</h3></div>${barChart(byMethod, v => h.money(v))}</div>
-        <div class="card"><div class="card-head"><h3>Defaulters (earliest due)</h3><button class="link-btn" data-nav="#/finance">Open ledger</button></div>
+        <div class="card"><div class="card-head"><h3>Defaulters (earliest due)</h3><button class="link-btn" data-nav="#/invoices">Open ledger</button></div>
           ${overdue.map(i => `<div class="list-item"><div class="meta"><strong>${esc(h.studentName(i.studentId))}</strong>
             <div class="muted small">${esc(i.no)} · due ${esc(i.dueDate)}</div></div>
             <span class="pill danger">${h.money(h.invoiceBalance(i))}</span></div>`).join('') || emptyState('No defaulters', 'All invoices are settled.', '🎉')}
         </div>
       </div>
-      <div class="card mt"><div class="card-head"><h3>Recent expenses</h3><button class="link-btn" data-nav="#/finance">All entries</button></div>
+      <div class="card mt"><div class="card-head"><h3>Recent expenses</h3><button class="link-btn" data-nav="#/expenses">All entries</button></div>
         <div class="table-wrap"><table><thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th></tr></thead><tbody>
           ${expenses.map(e => `<tr><td>${esc(e.date)}</td><td>${esc(e.title)}</td><td>${esc(e.category)}</td><td>${h.money(e.amount)}</td></tr>`).join('')}
         </tbody></table></div></div>`;

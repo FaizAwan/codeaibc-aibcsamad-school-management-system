@@ -1,7 +1,8 @@
 /* App shell: hash router, role-based navigation, notifications, global search, theme, logout and boot.
    Public routes (#/, #/features, #/about, #/contact) use EV.publicPages.render.
    Auth routes (#/login, #/register, #/forgot) use EV.auth.render*.
-   Everything else needs a session and is rendered inside the app shell. */
+   Everything else needs a session and is rendered inside the app shell.
+   Every sidebar route maps 1:1 to an existing page renderer; page modules draw their own breadcrumbs. */
 (function () {
   const { store, h, ui, auth, dashboards, pages, publicPages } = window.EV;
   const { esc, toast, closeModal } = ui;
@@ -15,10 +16,10 @@
   const mobileNav = $('#mobile-nav');
 
   /* ---------- Route table ----------
-     access: list of roles allowed (omit = any signed-in user). */
+     access: list of roles allowed (omit = any signed-in user).
+     render(params) draws the page into #app-main (page modules close over appMain). */
   const ALL = ['admin', 'teacher', 'student', 'parent', 'accountant'];
   const ADMIN_ACC = ['admin', 'accountant'];
-  const STAFF = ['admin', 'teacher'];
 
   const NAV = [
     { section: 'Overview' },
@@ -58,12 +59,14 @@
     { path: '#/settings', label: 'Settings', icon: '⚙️', roles: ['admin'], render: () => pages.misc.settings(appMain) },
   ];
 
-  /* Dynamic routes that are not in the sidebar. */
+  /* Dynamic routes that are not in the sidebar (student profile pages). */
   const EXTRA = [
-    { match: /^#\/students\/([^/?#]+)$/, roles: ['admin', 'teacher', 'parent'], render: (m) => pages.students.profile(appMain, m[1]) },
+    { match: /^#\/students\/([^/?#]+)$/, roles: ['admin', 'teacher', 'parent'], render: (m, p) => pages.students.profile(appMain, m[1], p) },
   ];
 
   const MOBILE = ['#/dashboard', '#/attendance', '#/students', '#/notifications', '#/profile'];
+  const PUBLIC_PATHS = ['#/', '#', '#/features', '#/about', '#/contact'];
+  const AUTH_PATHS = ['#/login', '#/register', '#/forgot'];
 
   /* ---------- Helpers ---------- */
   function parseHash() {
@@ -84,8 +87,10 @@
 
   function routeFor(path, user) {
     const entry = NAV.find(n => n.path === path);
-    if (entry && entry.render && (!entry.roles || entry.roles.includes(user.role))) return { entry, forbidden: false };
-    if (entry) return { entry: null, forbidden: true };
+    if (entry && entry.render) {
+      const allowed = !entry.roles || entry.roles.includes(user.role);
+      return { entry, forbidden: !allowed };
+    }
     for (const x of EXTRA) {
       const m = path.match(x.match);
       if (m) return { entry: { render: (p) => x.render(m, p) }, forbidden: !x.roles.includes(user.role) };
@@ -206,13 +211,13 @@
       toast('Theme: ' + next, 'success');
     }));
 
-    const logout = () => {
+    const doLogout = () => {
       auth.logout();
       toast('You have been logged out', 'success');
       location.hash = '#/login';
     };
-    $('#logout-btn').addEventListener('click', logout);
-    $('#logout-btn-2').addEventListener('click', logout);
+    $('#logout-btn').addEventListener('click', doLogout);
+    $('#logout-btn-2').addEventListener('click', doLogout);
 
     $('#sidebar-toggle').addEventListener('click', () => {
       const collapsed = appView.classList.toggle('collapsed');
@@ -231,32 +236,33 @@
       if (location.hash === target) route(); else location.hash = target;
     });
 
-    /* Close the modal when clicking the backdrop. */
+    /* Close the modal when clicking the backdrop or pressing Escape. */
     $('#modal-backdrop').addEventListener('click', e => { if (e.target.id === 'modal-backdrop') closeModal(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
     $('#year').textContent = new Date().getFullYear();
   }
 
-  /* ---------- Router ---------- */
+  /* ---------- Router ----------
+     Hash-based, so browser refresh, Back and Forward work on every page. */
   function route() {
     const { path, params } = parseHash();
     const user = auth.currentUser();
-    const isPublic = ['#/', '#', '#/features', '#/about', '#/contact'].includes(path);
-    const isAuthPage = ['#/login', '#/register', '#/forgot'].includes(path);
 
     /* Public marketing pages, always reachable. */
-    if (isPublic) {
+    if (PUBLIC_PATHS.includes(path)) {
       setView('public');
+      document.title = 'EDUVERSE – School Management System';
       publicPages.render(path.replace(/^#\/?/, ''));
       window.scrollTo(0, 0);
       return;
     }
 
     /* Auth pages: signed-in users go to the dashboard. */
-    if (isAuthPage) {
+    if (AUTH_PATHS.includes(path)) {
       if (user) { location.hash = '#/dashboard'; return; }
       setView('auth');
+      document.title = (path === '#/login' ? 'Log in' : path === '#/register' ? 'Register' : 'Reset password') + ' · EDUVERSE';
       if (path === '#/login') auth.renderLogin();
       else if (path === '#/register') auth.renderRegister();
       else auth.renderForgot();
@@ -274,29 +280,25 @@
     renderShell(user, path);
     renderNotifications();
 
-    if (path === '#/dashboard' || path === '#/') {
-      appMain.innerHTML = breadcrumbs('#/dashboard') + '<div id="dash-root"></div>';
-      appMain.querySelector('#dash-root').innerHTML = dashboards.render(user);
-      bindInner(appMain);
+    if (path === '#/dashboard') {
+      document.title = 'Dashboard · EDUVERSE';
+      appMain.innerHTML = breadcrumbs(path) + dashboards.render(user);
     } else {
       const r = routeFor(path, user);
       if (r.missing) {
+        document.title = 'Page not found · EDUVERSE';
         appMain.innerHTML = breadcrumbs('Not found') + ui.emptyState('Page not found', 'The link may be broken or the page was moved.', '🔍')
           + `<div class="gap-row mt"><button class="btn btn-primary" data-nav="#/dashboard">Go to dashboard</button></div>`;
       } else if (r.forbidden) {
+        document.title = 'Access denied · EDUVERSE';
         appMain.innerHTML = breadcrumbs('Access denied') + ui.emptyState('You do not have access to this page', 'Ask the school administrator if you need it.', '🔒')
           + `<div class="gap-row mt"><button class="btn btn-primary" data-nav="#/dashboard">Go to dashboard</button></div>`;
       } else {
-        appMain.innerHTML = breadcrumbs(path);
-        const holder = document.createElement('div');
-        appMain.appendChild(holder);
-        const prev = appMain;
-        // Pages render straight into #app-main; the breadcrumb above stays as a prefix.
+        const entry = NAV.find(n => n.path === path);
+        document.title = (entry ? entry.label : 'Page') + ' · EDUVERSE';
+        /* Page modules render their own breadcrumbs and draw into #app-main. */
         appMain.innerHTML = '';
         r.entry.render(params);
-        const bc = document.createElement('div');
-        bc.innerHTML = breadcrumbs(path);
-        appMain.prepend(bc.firstElementChild);
       }
     }
 
@@ -305,14 +307,10 @@
     window.scrollTo(0, 0);
   }
 
-  /* After a dashboard render, wire up its data-nav links (handled globally) and nothing else. */
-  function bindInner() {}
-
   /* ---------- Boot ---------- */
   function boot() {
     store.get();
-    const theme = store.get().school.theme || 'light';
-    applyTheme(theme);
+    applyTheme(store.get().school.theme || 'light');
     bindChrome();
     bindSearch();
     window.addEventListener('hashchange', route);

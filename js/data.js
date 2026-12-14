@@ -1,5 +1,7 @@
 /* EDUVERSE data layer: seeded demo school stored in localStorage.
-   All modules read/write through window.EV.store so every screen stays consistent. */
+   All modules read/write through window.EV.store so every screen stays consistent.
+   Includes routes (transport) and issues (library loans) plus a migration that fills
+   collections added after an older version was saved in this browser. */
 (function () {
   const KEY = 'eduverse.v1';
   const ID = () => Math.random().toString(36).slice(2, 10);
@@ -32,7 +34,7 @@
       { id: 'st2', name: 'Fatima Zahra', rollNo: 2, classId: 'c6', gender: 'Female', dob: '2013-08-02', guardian: 'Nadia Zahra', parentId: 'p2', phone: '0301-9000002', address: 'Karachi', status: 'Active', studentId: 'EV-2025-0002' },
       { id: 'st3', name: 'Usman Tariq', rollNo: 1, classId: 'c7', gender: 'Male', dob: '2012-01-22', guardian: 'Tariq Mehmood', parentId: 'p1', phone: '0302-9000003', address: 'Islamabad', status: 'Active', studentId: 'EV-2025-0003' },
       { id: 'st4', name: 'Zainab Malik', rollNo: 2, classId: 'c7', gender: 'Female', dob: '2012-06-18', guardian: 'Sohail Malik', parentId: 'p3', phone: '0303-9000004', address: 'Lahore', status: 'Active', studentId: 'EV-2025-0004' },
-      { id: 'st5', name: 'Ali Raza', rollNo: 1, classId: 'c9', gender: 'Male', dob: '2010-11-30', guardian: 'Raza Khan', parentId: 'p3', phone: '0304-9000005', address: 'Faisalabad', status: 'Active', studentId: 'EV-2025-0005' },
+      { id: 'st5', name: 'Ali Raza', rollNo: 1, classId: 'c9', gender: 'Male', dob: '2010-11-30', guardian: 'Raza Khan', parentId: 'p3', phone: '0304-9000005', address: 'Faisalabad', status: 'Active', studentId: 'EV-2025-0005', routeId: 'r1' },
       { id: 'st6', name: 'Maryam Noor', rollNo: 3, classId: 'c8', gender: 'Female', dob: '2011-03-09', guardian: 'Noor Ahmed', parentId: 'p2', phone: '0305-9000006', address: 'Multan', status: 'Suspended', studentId: 'EV-2025-0006' },
     ];
     const parents = [
@@ -105,6 +107,17 @@
       { id: 'b2', title: 'English Grammar in Use', author: 'Raymond Murphy', isbn: '978-0521189392', category: 'Languages', copies: 3, available: 1 },
       { id: 'b3', title: 'Pakistan Studies', author: 'Sang-e-Meel', isbn: '978-9691234561', category: 'Social', copies: 5, available: 5 },
     ];
+    /* Library loans: used by the Issue/Return workflow on the Library page. */
+    const issues = [
+      { id: 'i1', bookId: 'b2', studentId: 'st1', issued: daysFromNow(-5), due: daysFromNow(9), returned: false },
+      { id: 'i2', bookId: 'b1', studentId: 'st3', issued: daysFromNow(-20), due: daysFromNow(-6), returned: false },
+      { id: 'i3', bookId: 'b3', studentId: 'st2', issued: daysFromNow(-30), due: daysFromNow(-16), returned: true, returnedOn: daysFromNow(-15) },
+    ];
+    /* Transport routes: used by the Transport page. */
+    const routes = [
+      { id: 'r1', name: 'Route A – Model Town', vehicle: 'LEA-4521', driver: 'Rashid Mehmood', phone: '0300-5550001', stops: 'Model Town, Kalma Chowk, Main Boulevard', capacity: 30, fee: 2500 },
+      { id: 'r2', name: 'Route B – Gulberg', vehicle: 'LEA-7834', driver: 'Kamran Aslam', phone: '0300-5550002', stops: 'Gulberg III, Liberty, Main Market', capacity: 25, fee: 2800 },
+    ];
     const notifications = [
       { id: 'n1', text: 'Mid-Term exam schedule published', read: false, date: today() },
       { id: 'n2', text: 'Fee reminder: 1 invoice overdue', read: false, date: today() },
@@ -112,7 +125,7 @@
     ];
     return {
       classes, subjects, teachers, students, parents, users, attendance, fees, invoices, payments,
-      expenses, exams, results, timetable, announcements, admissions, books, notifications,
+      expenses, exams, results, timetable, announcements, admissions, books, issues, routes, notifications,
       school: { name: 'EDUVERSE Model School', currency: 'PKR', year: '2025–2026', theme: 'light' },
       session: null, version: 1,
     };
@@ -121,7 +134,13 @@
   let state = null;
   function load() {
     try { state = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { state = null; }
-    if (!state) { state = seed(); save(); }
+    if (!state) { state = seed(); save(); return state; }
+    /* Migration: fill collections added after an older save (keeps existing user data intact). */
+    const fresh = seed();
+    ['issues', 'routes'].forEach(c => {
+      if (!Array.isArray(state[c])) { state[c] = fresh[c]; }
+    });
+    save();
     return state;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage full */ } }
