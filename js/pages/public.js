@@ -46,7 +46,7 @@
         <h2>Simple pricing</h2>
         <p class="sub">Pay per school. Upgrade anytime.</p>
         <div class="plans">
-          <div class="card plan"><h3>Starter</h3><p class="price">PKR 15,000<span class="small muted">/mo</span></p><p class="muted small">Up to 300 students · core modules</p></div>
+          <div class="card plan"><h3>Starter</h3><p class="price">PKR 1,500<span class="small muted">/mo</span></p><p class="muted small">Up to 300 students · core modules</p></div>
           <div class="card plan featured"><h3>Growth</h3><p class="price">PKR 35,000<span class="small muted">/mo</span></p><p class="muted small">Up to 1,500 students · LMS, HR & payroll</p></div>
           <div class="card plan"><h3>Enterprise</h3><p class="price">Custom</p><p class="muted small">Multi-campus · dedicated support</p></div>
         </div>
